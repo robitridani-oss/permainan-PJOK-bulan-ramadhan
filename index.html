@@ -1,0 +1,494 @@
+<<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pembelajaran PJOK Ramadan - By Robi Tridani</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --accent: #e67e22; --ramadhan-green: #006400; --ramadhan-gold: #D4AF37; }
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Segoe UI', sans-serif; color: white; touch-action: none; }
+        
+        /* Canvas 3D */
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        
+        /* UI Layer Utama */
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+            pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .interactive { pointer-events: auto; }
+
+        /* --- STYLE HALAMAN INTRO RAMADHAN --- */
+        #ramadan-intro {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(0, 0, 0, 0.95); border: 3px solid var(--ramadhan-gold);
+            padding: 30px; border-radius: 25px; text-align: center;
+            max-width: 90%; width: 400px;
+            box-shadow: 0 0 50px var(--ramadhan-gold);
+            animation: slideDown 0.8s ease-out;
+            z-index: 50;
+        }
+        .moon-icon { font-size: 3rem; margin-bottom: 10px; display: inline-block; animation: glow 2s infinite alternate; }
+        .intro-title { color: var(--ramadhan-gold); font-size: 1.5rem; margin-bottom: 5px; font-weight: bold; text-transform: uppercase; }
+        .intro-subtitle { color: #fff; font-size: 1rem; margin-bottom: 20px; font-style: italic; }
+        .intro-text {
+            text-align: left; line-height: 1.5; color: #ddd; margin-bottom: 20px; font-size: 0.9rem;
+            background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; border-left: 4px solid var(--ramadhan-green);
+        }
+        .btn-enter {
+            background: linear-gradient(45deg, var(--ramadhan-green), #004d00); color: white; border: 2px solid var(--ramadhan-gold);
+            padding: 12px 30px; border-radius: 50px; font-size: 1rem; cursor: pointer; font-weight: bold;
+            transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .btn-enter:hover { transform: scale(1.05); box-shadow: 0 0 20px var(--ramadhan-gold); }
+        @keyframes glow { from { text-shadow: 0 0 5px var(--ramadhan-gold); } to { text-shadow: 0 0 20px var(--ramadhan-gold), 0 0 10px yellow; } }
+
+        /* --- MENU UTAMA --- */
+        #main-menu {
+            display: none; background: rgba(0, 0, 0, 0.9); padding: 20px; border-radius: 20px; text-align: center;
+            border: 2px solid var(--accent); max-width: 90%; width: 400px;
+            box-shadow: 0 0 50px rgba(230, 126, 34, 0.4); z-index: 20;
+        }
+        h1 { color: var(--accent); text-transform: uppercase; margin-bottom: 5px; letter-spacing: 2px; font-size: 1.5rem; }
+        .creator-name { color: #f1c40f; font-weight: bold; font-size: 0.9rem; margin-bottom: 15px; text-transform: uppercase; }
+        .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
+        .sport-card {
+            background: rgba(255,255,255,0.1); padding: 10px; border-radius: 15px; cursor: pointer;
+            transition: 0.3s; border: 1px solid transparent; font-size: 0.8rem;
+        }
+        .sport-card:hover { background: var(--accent); transform: translateY(-5px); border-color: white; }
+        .icon-large { font-size: 2rem; display: block; margin-bottom: 5px; }
+
+        /* Modal Styles */
+        .modal {
+            display: none; background: white; color: #333; padding: 20px; border-radius: 20px;
+            width: 90%; max-width: 350px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            animation: popIn 0.3s; z-index: 100;
+        }
+        .q-text { font-size: 1.1rem; font-weight: bold; margin-bottom: 15px; }
+        .options-grid { display: grid; gap: 8px; }
+        .btn-opt {
+            background: #f0f0f0; border: none; padding: 12px; border-radius: 8px; font-size: 0.9rem;
+            cursor: pointer; text-align: left; font-weight: 600; transition: 0.2s;
+        }
+        .btn-opt:hover { background: #ddd; }
+        .btn-opt.correct { background: #27ae60; color: white; }
+        .btn-opt.wrong { background: #c0392b; color: white; }
+
+        /* Modal Exit */
+        #exit-modal { display: none; }
+        .modal-btns { display: flex; gap: 10px; justify-content: center; margin-top: 15px; }
+        .modal-btn { padding: 8px 20px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; color: white; }
+        .btn-yes { background: #e74c3c; }
+        .btn-no { background: #95a5a6; }
+
+        /* Feedback */
+        #big-feedback {
+            position: absolute; top: 25%; font-size: 4rem; font-weight: 900;
+            text-shadow: 0 5px 0px black; opacity: 0; pointer-events: none;
+            transform: scale(0) rotate(-15deg); transition: 0.4s;
+            text-align: center; width: 100%; font-family: 'Arial Black', sans-serif; z-index: 20;
+            -webkit-text-stroke: 2px white;
+        }
+        .feedback-anim { opacity: 1 !important; transform: scale(1) rotate(0deg) !important; }
+
+        /* HUD */
+        #hud {
+            position: absolute; top: 10px; left: 10px; display: none;
+            background: rgba(0,0,0,0.7); padding: 8px 15px; border-radius: 20px; border: 1px solid white; font-size: 0.9rem;
+        }
+        #controls { position: absolute; bottom: 20px; right: 20px; display: none; }
+        #footer-credit {
+            position: absolute; bottom: 5px; left: 0; width: 100%;
+            text-align: center; color: rgba(255,255,255,0.4); font-size: 0.7rem;
+            pointer-events: none; z-index: 5;
+        }
+
+        @keyframes slideDown { from {opacity:0; transform:translateY(-50px);} to {opacity:1; transform:translateY(0);} }
+        @keyframes popIn { from {opacity:0; transform:scale(0.8);} to {opacity:1; transform:scale(1);} }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div id="big-feedback">GOAL!</div>
+
+        <div id="hud">
+            Skor: <span id="score-val" style="color:var(--accent); font-weight:bold;">0</span> | 
+            Mode: <span id="mode-val">-</span>
+        </div>
+
+        <!-- 1. HALAMAN INTRO -->
+        <div id="ramadan-intro" class="interactive">
+            <div class="moon-icon">🌙</div>
+            <div class="intro-title">Pembelajaran PJOK</div>
+            <div class="intro-subtitle">Edisi Bulan Suci Ramadan</div>
+            
+            <div class="intro-text">
+                <strong>Selamat Datang.</strong><br>
+                Meskipun berpuasa, menjaga kebugaran tubuh melalui olahraga ringan tetap penting.<br><br>
+                <em>Tips:</em><br>
+                • Olahraga ringan meningkatkan stamina.<br>
+                • Waktu terbaik: Sore hari menjelang berbuka.<br>
+                • Minum cukup saat sahur dan berbuka.
+            </div>
+
+            <button class="btn-enter" onclick="enterMainMenu()">Mulai Belajar</button>
+        </div>
+
+        <!-- 2. MENU UTAMA -->
+        <div id="main-menu" class="interactive">
+            <h1>Arena 3D</h1>
+            <div class="creator-name">BY ROBI TRIDANI</div>
+            <p style="color: #ddd; font-size: 0.9rem; margin-bottom: 15px;">Pilih cabang olahraga:</p>
+            
+            <div class="card-grid">
+                <div class="sport-card" onclick="startGame('football')">
+                    <span class="icon-large">⚽</span>
+                    <div>Sepak Bola<br><small>Penalti</small></div>
+                </div>
+                <div class="sport-card" onclick="startGame('volleyball')">
+                    <span class="icon-large">🏐</span>
+                    <div>Bola Voli<br><small>Smash</small></div>
+                </div>
+                <div class="sport-card" onclick="startGame('basketball')">
+                    <span class="icon-large">🏀</span>
+                    <div>Bola Basket<br><small>3 Point</small></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL KUIS -->
+        <div id="quiz-modal" class="interactive modal">
+            <div id="q-text" class="q-text">Pertanyaan...</div>
+            <div id="options-container" class="options-grid"></div>
+        </div>
+
+        <!-- MODAL KELUAR -->
+        <div id="exit-modal" class="interactive modal">
+            <h3 style="color: #c0392b;">Keluar?</h3>
+            <p>Apakah Anda yakin?</p>
+            <div class="modal-btns">
+                <button class="modal-btn btn-yes" onclick="doExit()">Ya</button>
+                <button class="modal-btn btn-no" onclick="cancelExit()">Batal</button>
+            </div>
+        </div>
+
+        <!-- TOMBOL KELUAR -->
+        <div id="controls" class="interactive">
+            <button onclick="confirmExit()" style="background:#c0392b; color:white; border:none; padding:10px 20px; border-radius:20px; font-weight:bold;">KELUAR</button>
+        </div>
+
+        <div id="footer-credit">Created by Robi Tridani</div>
+    </div>
+
+    <script>
+        // --- DATA SOAL ---
+        const questions = {
+            football: [
+                { q: "Jumlah pemain sepak bola satu tim?", a: ["10", "11", "12", "6"], c: 1 },
+                { q: "Durasi satu babak pertandingan?", a: ["30 mnt", "40 mnt", "45 mnt", "50 mnt"], c: 2 },
+                { q: "Siapa yang boleh pegang bola?", a: ["Bek", "Kiper", "Wasit", "Kapten"], c: 1 },
+                { q: "Pelanggaran di kotak penalti?", a: ["Free Kick", "Corner", "Penalti", "Throw In"], c: 2 },
+                { q: "Bola keluar samping, dilanjutkan?", a: ["Corner", "Throw In", "Goal Kick", "Drop Ball"], c: 1 },
+                { q: "Memulai permainan disebut?", a: ["Kick Off", "Service", "Tip Off", "Start Ball"], c: 0 },
+                { q: "Posisi offside berarti?", a: ["Gol Sah", "Tendangan Sudut", "Tendangan Bebas", "Kartu Kuning"], c: 2 },
+                { q: "Wasit memberikan penalti jika?", a: ["Tangan di kotak penalti", "Tangan di luar", "Dorongan", "Sikut"], c: 0 },
+                { q: "Kartu merah berarti?", a: ["Peringatan", "Diganti", "Keluar Lapangan", "Boleh Main"], c: 2 },
+                { q: "Berapa jumlah wasit?", a: ["1", "2", "3", "4"], c: 2 }
+            ],
+            volleyball: [
+                { q: "Jumlah pemain bola voli?", a: ["5", "6", "7", "9"], c: 1 },
+                { q: "Maksimal sentuh bola?", a: ["1", "2", "3", "4"], c: 2 },
+                { q: "Pemain bertahan khusus?", a: ["Smasher", "Tosser", "Libero", "Server"], c: 2 },
+                { q: "Pukulan keras disebut?", a: ["Passing", "Service", "Blocking", "Smash"], c: 3 },
+                { q: "Arah rotasi pemain?", a: ["Kiri", "Kanan", "Depan", "Belakang"], c: 1 },
+                { q: "Poin menang set (kecuali 5)?", a: ["15", "21", "25", "30"], c: 2 },
+                { q: "Posisi servis?", a: ["Tengah", "Belakang Garis", "Depan Net", "Semua"], c: 1 },
+                { q: "Bola di garis batas?", a: ["Keluar", "Masuk", "Ulang", "Poin Lawan"], c: 1 },
+                { q: "Libero boleh?", a: ["Smash", "Servis", "Blok", "Kapten"], c: 1 },
+                { q: "Jumlah pemain cadangan?", a: ["Tak Terbatas", "6", "1", "0"], c: 0 }
+            ],
+            basketball: [
+                { q: "Jumlah pemain basket?", a: ["5", "6", "7", "11"], c: 0 },
+                { q: "Poin 3 point?", a: ["1", "2", "3", "5"], c: 2 },
+                { q: "Menggiring bola disebut?", a: ["Passing", "Dribbling", "Shooting", "Rebounding"], c: 1 },
+                { q: "Berjalan tanpa menggiring?", a: ["Traveling", "Foul", "Double Dribble", "Violation"], c: 0 },
+                { q: "Tinggi ring basket?", a: ["2.80m", "3.05m", "3.50m", "2.50m"], c: 1 },
+                { q: "Menggiring berhenti lalu giring lagi?", a: ["Foul", "Traveling", "Double Dribble", "Holding"], c: 2 },
+                { q: "Waktu menyerang (shot clock)?", a: ["14 dtk", "24 dtk", "30 dtk", "45 dtk"], c: 1 },
+                { q: "Free throw bernilai?", a: ["0", "1", "2", "3"], c: 1 },
+                { q: "Permainan dibagi?", a: ["2", "3", "4", "5"], c: 2 },
+                { q: "Mulai dengan lempar ke atas?", a: ["Tip Off", "Jump Ball", "Face Off", "Kick Off"], c: 0 }
+            ]
+        };
+
+        // --- THREE.JS ---
+        let scene, camera, renderer, ball, enemy, floor;
+        let activeSport = '', isAnimating = false, score = 0, animTime = 0, objectsToClear = [];
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x111111, 10, 60);
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4, 12);
+            camera.lookAt(0,1,0);
+            renderer = new THREE.WebGLRenderer({antialias:true});
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+            
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+            const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+            dir.position.set(5,10,5); dir.castShadow = true;
+            scene.add(dir);
+            
+            window.addEventListener('resize', onResize);
+            animate();
+        }
+
+        function clearScene() { objectsToClear.forEach(obj => scene.remove(obj)); objectsToClear = []; }
+        function addObj(obj) { scene.add(obj); objectsToClear.push(obj); }
+        function enterMainMenu() {
+            document.getElementById('ramadan-intro').style.display = 'none';
+            document.getElementById('main-menu').style.display = 'block';
+        }
+
+        function createBallTexture(type) {
+            const cvs = document.createElement('canvas'); cvs.width=64; cvs.height=32;
+            const ctx = cvs.getContext('2d');
+            ctx.fillStyle = type==='football'?'white':(type==='basketball'?'#e67e22':'#f1c40f');
+            ctx.fillRect(0,0,64,32);
+            ctx.fillStyle = 'black';
+            ctx.beginPath(); ctx.arc(32,16, 10, 0, Math.PI*2); ctx.fill();
+            if(type==='basketball') { ctx.beginPath(); ctx.moveTo(0,16); ctx.lineTo(64,16); ctx.stroke(); }
+            else if(type==='volleyball') { ctx.beginPath(); ctx.moveTo(32,0); ctx.lineTo(0,16); ctx.stroke(); }
+            return new THREE.CanvasTexture(cvs);
+        }
+
+        function buildFootball() {
+            const fGeo = new THREE.PlaneGeometry(50,50); const fMat = new THREE.MeshStandardMaterial({color: 0x2ecc71});
+            floor = new THREE.Mesh(fGeo, fMat); floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; addObj(floor);
+            const postMat = new THREE.MeshStandardMaterial({color:0xffffff});
+            const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4), postMat); p1.position.set(-2.5,2,-10);
+            const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,4), postMat); p2.position.set(2.5,2,-10);
+            const p3 = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,5), postMat); p3.rotation.z=Math.PI/2; p3.position.set(0,4,-10);
+            const net = new THREE.Mesh(new THREE.BoxGeometry(5,4,2), new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true, opacity:0.3, transparent:true}));
+            net.position.set(0,2,-11);
+            addObj(p1); addObj(p2); addObj(p3); addObj(net);
+            enemy = createHuman(0, 0, -9, 0xf1c40f);
+            const bGeo = new THREE.SphereGeometry(0.4, 32, 32);
+            ball = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({map:createBallTexture('football')}));
+            ball.position.set(0,0.4,8); ball.castShadow = true; addObj(ball);
+        }
+
+        function buildVolleyball() {
+            const fGeo = new THREE.PlaneGeometry(50,50); const fMat = new THREE.MeshStandardMaterial({color: 0x3498db});
+            floor = new THREE.Mesh(fGeo, fMat); floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; addObj(floor);
+            const netGeo = new THREE.PlaneGeometry(10, 2.5);
+            const netMat = new THREE.MeshBasicMaterial({color:0xffffff, wireframe:true, transparent:true, opacity:0.5});
+            const net = new THREE.Mesh(netGeo, netMat); addObj(net);
+            const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 3); const poleMat = new THREE.MeshStandardMaterial({color:0x555});
+            const poleL = new THREE.Mesh(poleGeo, poleMat); poleL.position.set(-5, 1.5, 0);
+            const poleR = new THREE.Mesh(poleGeo, poleMat); poleR.position.set(5, 1.5, 0);
+            addObj(poleL); addObj(poleR);
+            enemy = createHuman(0, 0, -3, 0x9b59b6);
+            const bGeo = new THREE.SphereGeometry(0.35, 32, 32);
+            ball = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({map:createBallTexture('volleyball')}));
+            ball.position.set(0, 1.5, 5); ball.castShadow = true; addObj(ball);
+        }
+
+        function buildBasketball() {
+            const fGeo = new THREE.PlaneGeometry(50,50); const fMat = new THREE.MeshStandardMaterial({color: 0xe67e22});
+            floor = new THREE.Mesh(fGeo, fMat); floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; addObj(floor);
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,6), new THREE.MeshStandardMaterial({color:0x333}));
+            pole.position.set(-2, 3, -10); addObj(pole);
+            const board = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.1), new THREE.MeshStandardMaterial({color:0xffffff}));
+            board.position.set(-1, 3.5, -10); addObj(board);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 20), new THREE.MeshStandardMaterial({color:0xff0000}));
+            ring.rotation.x = Math.PI/2; ring.position.set(0, 3, -10); addObj(ring);
+            enemy = createHuman(0, 0, -2, 0xe74c3c);
+            const bGeo = new THREE.SphereGeometry(0.35, 32, 32);
+            ball = new THREE.Mesh(bGeo, new THREE.MeshStandardMaterial({map:createBallTexture('basketball')}));
+            ball.position.set(0, 1.5, 6); ball.castShadow = true; addObj(ball);
+        }
+
+        function createHuman(x, y, z, color) {
+            const group = new THREE.Group(); group.position.set(x, y, z);
+            const mat = new THREE.MeshStandardMaterial({color: color});
+            const skin = new THREE.MeshStandardMaterial({color: 0xffccaa});
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,1.2), mat);
+            body.position.y = 0.6; body.castShadow = true;
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.25), skin);
+            head.position.y = 1.45; head.castShadow = true;
+            const armGeo = new THREE.CylinderGeometry(0.08,0.08,0.8);
+            const leftArm = new THREE.Mesh(armGeo, mat);
+            leftArm.position.set(-0.4, 0.8, 0); leftArm.rotation.z = 0.5; leftArm.castShadow = true;
+            const rightArm = new THREE.Mesh(armGeo, mat);
+            rightArm.position.set(0.4, 0.8, 0); rightArm.rotation.z = -0.5; rightArm.castShadow = true;
+            group.add(body, head, leftArm, rightArm);
+            group.userData = { leftArm, rightArm, body, startPos: new THREE.Vector3(x,y,z) };
+            addObj(group);
+            return group;
+        }
+
+        function startGame(sport) {
+            activeSport = sport;
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('controls').style.display = 'block';
+            document.getElementById('mode-val').innerText = sport.toUpperCase();
+            clearScene();
+            if(sport === 'football') buildFootball();
+            else if(sport === 'volleyball') buildVolleyball();
+            else buildBasketball();
+            score = 0; updateScore();
+            askQuestion();
+        }
+
+        function confirmExit() { document.getElementById('exit-modal').style.display = 'block'; }
+        function cancelExit() { document.getElementById('exit-modal').style.display = 'none'; }
+        function doExit() {
+            document.getElementById('exit-modal').style.display = 'none';
+            document.getElementById('main-menu').style.display = 'block';
+            document.getElementById('controls').style.display = 'none';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('quiz-modal').style.display = 'none';
+            activeSport = ''; isAnimating = false; score = 0; updateScore();
+            document.getElementById('big-feedback').classList.remove('feedback-anim');
+            clearScene();
+        }
+
+        function askQuestion() {
+            if(!activeSport) return;
+            const list = questions[activeSport];
+            const q = list[Math.floor(Math.random() * list.length)];
+            document.getElementById('q-text').innerText = q.q;
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            q.a.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-opt';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(i, q.c);
+                container.appendChild(btn);
+            });
+            document.getElementById('quiz-modal').style.display = 'block';
+        }
+
+        function checkAnswer(idx, correct) {
+            const btns = document.querySelectorAll('.btn-opt');
+            btns.forEach(b => b.disabled = true);
+            if(idx === correct) {
+                btns[idx].classList.add('correct');
+                setTimeout(() => {
+                    document.getElementById('quiz-modal').style.display = 'none';
+                    startAction();
+                }, 800);
+            } else {
+                btns[idx].classList.add('wrong');
+                btns[correct].classList.add('correct');
+                setTimeout(() => {
+                    document.getElementById('quiz-modal').style.display = 'none';
+                    setTimeout(askQuestion, 1000);
+                }, 1500);
+            }
+        }
+
+        function startAction() {
+            isAnimating = true;
+            animTime = 0;
+            enemy.userData.diveDir = Math.random() > 0.5 ? 1 : -1;
+        }
+
+        function updateScore() { document.getElementById('score-val').innerText = score; }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if(enemy && !isAnimating) {
+                enemy.position.x = enemy.userData.startPos.x + Math.sin(Date.now()*0.003) * 0.5;
+                enemy.userData.leftArm.rotation.z = 0.5 + Math.sin(Date.now()*0.005) * 0.3;
+                enemy.userData.rightArm.rotation.z = -0.5 + Math.cos(Date.now()*0.005) * 0.3;
+            }
+
+            if(isAnimating && ball) {
+                animTime += 0.02;
+                const t = animTime;
+                if(activeSport === 'football') {
+                    ball.position.lerpVectors(new THREE.Vector3(0,0.4,8), new THREE.Vector3(0,1,-10), t);
+                    ball.position.y += Math.sin(t * Math.PI) * 2; 
+                    ball.rotation.x += 0.2;
+                    enemy.position.x = THREE.MathUtils.lerp(0, enemy.userData.diveDir * 3, t);
+                    enemy.position.z = THREE.MathUtils.lerp(-9, -8, t);
+                    enemy.rotation.z = THREE.MathUtils.lerp(0, -enemy.userData.diveDir * 1.2, t); 
+                    enemy.rotation.x = THREE.MathUtils.lerp(0, -1.0, t); 
+                    if(t >= 1) finishAction("GOAL!!!");
+                } 
+                else if (activeSport === 'volleyball') {
+                    if(t < 0.4) {
+                        ball.position.lerpVectors(new THREE.Vector3(0,1.5,5), new THREE.Vector3(0,6,0), t/0.4);
+                    } else {
+                        let t2 = (t - 0.4) / 0.6;
+                        ball.position.lerpVectors(new THREE.Vector3(0,6,0), new THREE.Vector3(-enemy.userData.diveDir*2, 0, -8), t2);
+                        ball.rotation.z += 0.5; 
+                    }
+                    ball.rotation.x += 0.1;
+                    enemy.position.y = Math.sin(t * Math.PI) * 2.5;
+                    enemy.position.x = THREE.MathUtils.lerp(0, enemy.userData.diveDir * 2, t);
+                    enemy.userData.leftArm.rotation.x = -Math.PI/2 * Math.sin(t * Math.PI);
+                    enemy.userData.rightArm.rotation.x = -Math.PI/2 * Math.sin(t * Math.PI);
+                    if(t >= 1) finishAction("SMASH!");
+                }
+                else if (activeSport === 'basketball') {
+                    ball.position.lerpVectors(new THREE.Vector3(0,1.5,6), new THREE.Vector3(0,3,-10), t);
+                    ball.position.y += Math.sin(t * Math.PI) * 5; 
+                    ball.rotation.x += 0.15;
+                    enemy.position.y = Math.sin(t * Math.PI) * 1.5;
+                    enemy.userData.leftArm.rotation.x = -Math.PI/2 * Math.sin(t * Math.PI); 
+                    enemy.userData.rightArm.rotation.x = -Math.PI/2 * Math.sin(t * Math.PI);
+                    if(t >= 1) finishAction("3 POINTS!");
+                }
+            }
+            renderer.render(scene, camera);
+        }
+
+        function finishAction(text) {
+            isAnimating = false;
+            score += 10; updateScore();
+            const fb = document.getElementById('big-feedback');
+            fb.innerText = text;
+            fb.classList.add('feedback-anim');
+            setTimeout(() => {
+                fb.classList.remove('feedback-anim');
+                resetPositions();
+                askQuestion();
+            }, 2000);
+        }
+
+        function resetPositions() {
+            if(!ball || !enemy) return;
+            if(activeSport === 'football') ball.position.set(0,0.4,8);
+            if(activeSport === 'volleyball') ball.position.set(0,1.5,5);
+            if(activeSport === 'basketball') ball.position.set(0,1.5,6);
+            ball.rotation.set(0,0,0);
+            enemy.position.copy(enemy.userData.startPos);
+            enemy.rotation.set(0,0,0);
+            enemy.userData.leftArm.rotation.set(0, 0.5, 0);
+            enemy.userData.rightArm.rotation.set(0, -0.5, 0);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>
